@@ -1,5 +1,5 @@
 {
-  "verifiedDate": "2026-11-12",
+  "verifiedDate": "2026-12-04",
   "source": "https://itunes.apple.com/lookup?id=372726303&entity=software&country=gb&limit=200",
   "apps": [
     {
@@ -253,6 +253,15 @@
       "aliases": "",
       "icon": "assets/app-icons/6777710816.webp",
       "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cc/e0/34/cce0349a-b09e-8f9c-2556-fc660f1da4d8/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg"
+    },
+    {
+      "name": "หน้างาน",
+      "appStoreId": 6836449931,
+      "appStoreUrl": "https://apps.apple.com/th/app/id6836449931",
+      "genre": "Productivity · Thai App Store",
+      "group": "apps",
+      "summary": "แอปจัดการใบงานสำหรับช่าง เก็บข้อความจาก LINE และรูปก่อน–หลัง แล้วส่งรายงานให้ลูกค้าได้จาก iPhone",
+      "aliases": "Nangan jobsite work order field service Thai"
     }
   ],
   "webTools": [
@@ -312,6 +321,76 @@
       "aliases": "samurai firefight zombies sword cut cut cut devlog",
       "icon": "assets/app-icons/cutcutcut.png",
       "linkLabel": "Explore the game"
+    },
+    {
+      "id": "guns-and-dungeons",
+      "name": "Guns & Dungeons",
+      "websiteUrl": "https://pond1982.github.io/guns-and-dungeons-site/",
+      "genre": "Game in development",
+      "summary": "Explore the game, development log, and iPhone TestFlight information.",
+      "linkLabel": "Explore the game",
+      "aliases": "dungeon action TestFlight",
+      "group": "web"
+    },
+    {
+      "id": "mochi-clean-up",
+      "name": "Mochi Clean Up",
+      "websiteUrl": "https://pond1982.github.io/MacCleanUpwebsite/",
+      "genre": "Mac utility · Preview",
+      "summary": "Meet Mochi and explore this Mac disk-cleanup utility, with support and privacy information.",
+      "linkLabel": "Open website",
+      "aliases": "mac cleanup disk space",
+      "group": "web"
+    },
+    {
+      "id": "fairway-forty",
+      "name": "Fairway Forty",
+      "websiteUrl": "https://pond1982.github.io/Fairway-Forty/",
+      "genre": "Web comic · Golf",
+      "summary": "Read the golf manga in the browser.",
+      "linkLabel": "Read the manga",
+      "aliases": "golf manga comic",
+      "group": "web"
+    },
+    {
+      "id": "follow-the-crash",
+      "name": "Follow the Crashes",
+      "websiteUrl": "https://pond1982.github.io/Follow-the-crash/follow-the-crashes.html",
+      "genre": "Interactive map · Bangkok",
+      "summary": "Explore Bangkok crash data on an interactive map.",
+      "linkLabel": "Open the map",
+      "aliases": "Bangkok road safety crash",
+      "group": "web"
+    },
+    {
+      "id": "prisoners-dilemma",
+      "name": "Prisoner’s Dilemma · ความลำบากใจของนักโทษ",
+      "websiteUrl": "https://pond1982.github.io/prisoners-dilemma/",
+      "genre": "Interactive explainer · Game theory",
+      "summary": "Play the dilemma and explore how different strategies behave.",
+      "linkLabel": "Play the simulation",
+      "aliases": "game theory cooperation",
+      "group": "web"
+    },
+    {
+      "id": "thai-budget-risk",
+      "name": "งบประมาณไทย 2570",
+      "websiteUrl": "https://pond1982.github.io/thai-budget-risk-site/",
+      "genre": "Interactive explainer · Thai budget",
+      "summary": "Explore the Thai-language public-budget risk map and its methodology.",
+      "linkLabel": "Open the explainer",
+      "aliases": "Thailand budget corruption risk",
+      "group": "web"
+    },
+    {
+      "id": "drama-wongkhao",
+      "name": "ดราม่าวงข้าว",
+      "websiteUrl": "https://pond1982.github.io/drama-wongkhao/",
+      "genre": "Thai-language web project",
+      "summary": "Explore the Thai-language ดราม่าวงข้าว project.",
+      "linkLabel": "Open website",
+      "aliases": "thai drāma wong khao",
+      "group": "web"
     }
   ]
 }

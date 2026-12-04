@@ -21,11 +21,13 @@ def render(data):
         language = ' lang="th"' if app['aliases'].startswith('ReadSlip') else ''
         website_label = app.get('linkLabel', 'Open web tool' if is_web_tool else 'Website')
         website_name = f"{app['name']} website" if app.get('linkLabel') else (f"Open {app['name']} web tool" if is_web_tool else f"{app['name']} website")
+        icon = f'<img class="app-icon" src="{escape(app["icon"])}" alt="" width="56" height="56" loading="lazy" decoding="async">' if app.get("icon") else ''
+        website_link = f'<a href="{escape(app["websiteUrl"])}" aria-label="{escape(website_name)}">{website_label} <span aria-hidden="true">&nbsp;↗</span></a>' if app.get("websiteUrl") else ''
         store_link = '' if is_web_tool else f'''\n              <a href="{escape(app['appStoreUrl'])}" aria-label="{name} on the App Store">App Store <span aria-hidden="true">&nbsp;↗</span></a>'''
         cards.append(f'''        <li class="app-card" data-group="{app['group']}" data-search="{search}">
           <article aria-labelledby="app-{app_id}">
             <div class="app-card-header">
-              <img class="app-icon" src="{escape(app['icon'])}" alt="" width="56" height="56" loading="lazy" decoding="async">
+              {icon}
               <div>
                 <h3 id="app-{app_id}"{language}>{name}</h3>
                 <p class="app-meta">{escape(app['genre'])}</p>
@@ -33,7 +35,7 @@ def render(data):
             </div>
             <p class="app-summary">{escape(app['summary'])}</p>
             <div class="app-links">
-              <a href="{escape(app['websiteUrl'])}" aria-label="{escape(website_name)}">{website_label} <span aria-hidden="true">&nbsp;↗</span></a>{store_link}
+              {website_link}{store_link}
             </div>
           </article>
         </li>''')
