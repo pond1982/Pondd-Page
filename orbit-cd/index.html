@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#140e33">
   <title>พันล้านเช้า • LOST IN SPACE — เรื่องในเงา</title>
-  <meta name="description" content="ฟังมินิอัลบั้ม พันล้านเช้า ของเรื่องในเงา บนเครื่องเล่นซีดียุค 90 ดู MV ทั้งสามเพลงและสตอรีบอร์ด ขอให้เรายังเป็นสองคน พร้อมเนื้อร้องไทย">
+  <meta name="description" content="ฟังมินิอัลบั้ม พันล้านเช้า ของเรื่องในเงา บนเครื่องเล่นซีดียุค 90 ดู MV จาก YouTube ครบทั้ง 4 เพลง พร้อมเนื้อร้องไทย">
   <link rel="canonical" href="https://pond1982.github.io/Pondd-Page/orbit-cd/">
   <meta property="og:type" content="music.album">
   <meta property="og:title" content="พันล้านเช้า • LOST IN SPACE">
-  <meta property="og:description" content="เปิดเครื่องเล่นซีดีของเรื่องในเงา ฟัง 4 เพลง ดู 3 MV และสตอรีบอร์ดตอนจบ พร้อมเนื้อร้องไทย">
+  <meta property="og:description" content="เปิดเครื่องเล่นซีดีของเรื่องในเงา ฟังเพลงและดู MV จาก YouTube ครบทั้ง 4 เพลง พร้อมเนื้อร้องไทย">
   <meta property="og:locale" content="th_TH">
   <meta property="og:url" content="https://pond1982.github.io/Pondd-Page/orbit-cd/">
   <meta property="og:image" content="https://pond1982.github.io/Pondd-Page/orbit-cd/art/cover.jpg">
@@ -21,9 +21,9 @@
   <link rel="apple-touch-icon" href="art/cover-192.png">
   <link rel="preload" href="art/rooftop.webp" as="image">
   <link rel="preload" href="fonts/noto-thai.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="orbit.css">
-  <script defer src="album.js"></script>
-  <script defer src="orbit.js"></script>
+  <link rel="stylesheet" href="orbit.css?v=yt1">
+  <script defer src="album.js?v=yt1"></script>
+  <script defer src="orbit.js?v=yt1"></script>
 </head>
 <body>
   <div class="panorama" aria-hidden="true"></div>
@@ -39,7 +39,7 @@
     </a>
     <nav class="tools" aria-label="ตัวเลือกอัลบั้ม">
       <button class="keyboard" type="button" id="key-help" aria-label="แป้นพิมพ์ลัด" title="แป้นพิมพ์ลัด (?)"><svg data-icon="keyboard"></svg></button>
-      <button class="share" type="button" id="share"><svg data-icon="share"></svg>แชร์เพลง</button>
+      <button class="share" type="button" id="share"><svg data-icon="share"></svg><span id="shareLabel">แชร์เพลง</span></button>
     </nav>
   </header>
   <main id="main">
@@ -73,28 +73,34 @@
         </div>
       </div>
       <div class="cinema" id="cinema" hidden>
-        <div class="monitor" id="monitor">
-          <video id="video" controls playsinline preload="none" aria-label="มิวสิกวิดีโอ"></video>
-          <button id="startFilm" type="button" aria-label="เริ่มเล่นวิดีโอ"><svg data-icon="play"></svg></button>
-          <div class="loader" hidden id="busy" role="status">กำลังโหลด…</div>
-        </div>
+        <div class="monitor" id="monitor"></div>
         <div class="vbar">
           <button id="vprev" aria-label="วิดีโอก่อนหน้า"><svg data-icon="prev"></svg></button>
-          <div><small id="filmKind"></small><b id="filmTitle"></b></div>
+          <a id="filmLink" target="_blank" rel="noopener">
+            <small><span id="filmKind"></span><svg data-icon="youtube"></svg>เปิดใน YouTube <span aria-hidden="true">↗</span></small>
+            <b id="filmTitle"></b>
+          </a>
           <button id="vLyrics" aria-label="เปิดเนื้อเพลง"><svg data-icon="lyrics"></svg></button>
           <button id="vnext" aria-label="วิดีโอถัดไป"><svg data-icon="next"></svg></button>
         </div>
       </div>
       <div class="source" role="group" aria-label="โหมดเครื่องเล่น">
         <button type="button" id="listen" aria-pressed="true"><svg data-icon="cd"></svg>ฟังเพลง</button>
-        <button type="button" id="watch" aria-pressed="false"><svg data-icon="film"></svg><span id="watchLabel">ดู MV</span></button>
+        <button type="button" id="watch" aria-pressed="false" title="ดู MV จาก YouTube ในหน้านี้"><svg data-icon="youtube"></svg>ดู MV</button>
       </div>
       <p class="error" role="alert" id="error" hidden></p>
     </section>
     <section class="tracklist" aria-labelledby="track-heading">
       <div class="rail"><h2 id="track-heading" lang="en">TRACKLIST</h2><i></i><span>4 เพลง <em>•</em> 17:15</span></div>
       <ol id="tracks"></ol>
-      <noscript><p>เลือกฟังเพลง MP3 ได้โดยตรง หรือเปิด JavaScript เพื่อเล่นวิดีโอและดูเนื้อร้อง</p><a href="media/billion-dawns.mp3">พันล้านเช้า</a> · <a href="media/saturn-party.mp3">คืนนี้ไม่กลับโลก</a> · <a href="media/here-i-am.mp3">ฉันอยู่นี่!</a> · <a href="media/unification.mp3">ขอให้เรายังเป็นสองคน</a></noscript>
+      <noscript>
+        <ol class="direct">
+          <li><a href="media/billion-dawns.mp3">พันล้านเช้า</a> · <a href="https://www.youtube.com/watch?v=0RsNic4Wl94">ดู MV บน YouTube</a></li>
+          <li><a href="media/saturn-party.mp3">คืนนี้ไม่กลับโลก</a> · <a href="https://www.youtube.com/watch?v=EK1BBMAXf5U">ดู MV บน YouTube</a></li>
+          <li><a href="media/here-i-am.mp3">ฉันอยู่นี่!</a> · <a href="https://www.youtube.com/watch?v=Jom8fsRQJ3g">ดู MV บน YouTube</a></li>
+          <li><a href="media/unification.mp3">ขอให้เรายังเป็นสองคน</a> · <a href="https://www.youtube.com/watch?v=q_4GYfRh4_U">ดู MV บน YouTube</a></li>
+        </ol>
+      </noscript>
     </section>
   </main>
   <audio id="audio" preload="none"></audio>

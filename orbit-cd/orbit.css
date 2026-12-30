@@ -86,17 +86,20 @@ ol{list-style:none;padding:0}
 .filmButton{display:flex;color:#ece2fa;align-items:center;gap:5px;justify-content:center;min-height:32px;padding:5px 9px;background:#17102c4f;border:1px solid #d5caff52;border-radius:8px;font:bold 12px/1.3 Arial,sans-serif;position:relative;min-width:61px}
 .filmButton:after{content:"";position:absolute;inset:-7px -4px}.filmButton svg{width:16px;height:16px}
 .filmButton:hover,.filmButton[aria-pressed=true]{color:#ffc679;border-color:#ffc67999;background:#452444}
-.filmButton .story-label{letter-spacing:.04em}
 .cinema{width:100%;background:linear-gradient(164deg,#585164,#292533 13%,#15121c 87%,#41394a);border:1px solid #948d9f;border-radius:25px;overflow:hidden;padding:clamp(6px,.82vw,12px);box-shadow:inset 0 1px 2px #ece1da80,inset 0 -3px 1px #060509}
-.monitor{isolation:isolate;position:relative;overflow:hidden;aspect-ratio:16/9;background:#080910;border-radius:15px;box-shadow:0 2px 1px #e2d2df33,0 -1px 3px #10091e}
-video{display:block;background:black;width:100%;height:100%;object-fit:contain}video::cue{font-family:OrbitText,Thonburi,sans-serif;background:#0e0b1db0;color:#ffefc6}
-#startFilm{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(transparent,#08051255)}
-#startFilm svg{width:70px;height:70px;padding:18px;background:var(--gold);color:#24132d;border-radius:100%;box-shadow:0 3px 24px #10091860}
-.loader{position:absolute;top:16px;left:14px;background:#140f2ccc;color:white;padding:4px 11px;font-size:14px;border-radius:8px;pointer-events:none}
+.monitor{position:relative;overflow:hidden;width:100%;min-width:0;aspect-ratio:16/9;min-height:200px;background:#080910 center / cover;border-radius:15px;box-shadow:0 2px 1px #e2d2df33,0 -1px 3px #10091e}
+.monitor iframe{position:absolute;inset:0;width:100%;height:100%;display:block;border:0}
 .vbar{padding:10px 6px 2px;gap:12px}.vbar button,.close{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;flex:none}
 .vbar button:hover{background:#6b5d7d70}.vbar svg{width:22px;height:22px}
-.vbar div{flex:1;min-width:0}.vbar small{display:block;font-size:11px;letter-spacing:.1em;font-weight:650;color:var(--gold)}.vbar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
-.error{position:relative;margin:10px auto 0;padding:9px 14px;color:#fff1da;background:#2c1b39f2;border-radius:10px;text-align:center;font-size:14px}.error a,.error button{text-decoration:underline;text-underline-offset:3px;color:var(--gold);font-weight:700;padding:3px}
+#filmLink{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:44px;border-radius:5px}
+#filmLink small{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:650;color:var(--gold);white-space:nowrap}
+#filmLink small svg{width:16px;height:16px}
+#filmKind{font:700 11px/1.1 var(--mono);letter-spacing:.06em;border-right:1px solid #fff4;padding-right:9px;margin-right:5px}
+#filmLink:hover small{color:#ffe3ad;text-decoration:underline;text-underline-offset:3px}
+.vbar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.no-js .stage,.no-js .tools{display:none}.no-js main{display:block;max-width:530px}.direct li{margin:1em 0}.direct a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:370px),(max-width:710px) and (orientation:landscape) and (max-height:560px){#filmKind{display:none}#filmLink small{font-size:11px}.vbar #filmTitle{white-space:normal;text-wrap:balance;font-size:13px}}
+.error{position:relative;margin:10px auto 0;padding:9px 14px;color:#fff1da;background:#2c1b39f2;border-radius:10px;text-align:center;text-wrap:balance;font-size:14px}.error a,.error button{white-space:nowrap;text-decoration:underline;text-underline-offset:3px;color:var(--gold);font-weight:700;padding:3px}
 .toast{position:fixed;z-index:6;bottom:max(21px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#211934f7;border:1px solid #ffdba177;color:var(--paper);box-shadow:0 15px 30px #09051966;border-radius:23px;padding:10px 20px;white-space:nowrap;font-size:15px}
 dialog{color:var(--paper);width:min(92vw,530px);background:linear-gradient(156deg,#2c2151,#17112f 58%,#211635);border-radius:22px;border:1px solid #efdff44a;padding:0;box-shadow:0 20px 75px #050111b8;max-height:84vh;max-height:84svh}
 dialog::backdrop{background:#07031bb5;backdrop-filter:blur(8px)}dialog[open]{display:flex;flex-direction:column}.paper-head,.paper-foot{padding:18px 24px;justify-content:space-between;gap:12px}
@@ -131,7 +134,7 @@ dialog::backdrop{background:#07031bb5;backdrop-filter:blur(8px)}dialog[open]{dis
   .paper-head{padding:15px 17px}.paper-foot{font-size:12px;gap:4px;padding:12px}.paper-foot a,.paper-foot button{padding:5px 8px}.paper-foot time{font-size:12px}#lines{padding:9px 9px 20px}#lines button{gap:10px}
 }
 @media(max-width:370px){.trackMain,.track{gap:7px}.track{padding-inline:6px}.trackMain .name{font-size:14px}.trackMain .name small{font-size:10px}.poster{width:38px}.filmButton{min-width:42px;font-size:10px}.filmButton svg{width:12px}.trackMain .ordinal{width:15px}.track time{font-size:11px}.rail{margin-bottom:6px}.paper-foot a{font-size:0;gap:0}.paper-foot a svg{width:21px;height:21px}}
-@media(max-width:960px) and (orientation:landscape) and (max-height:560px){main{width:min(94vw,720px);grid-template-areas:"stage title" "stage tracks";grid-template-columns:1.05fr 1fr;column-gap:22px;row-gap:15px}.track{min-height:50px;padding:0 6px;gap:7px}.trackMain{gap:8px}.trackMain .name{font-size:14px}.trackMain .name small{font-size:10px}.track time{font-size:11px}.filmButton{min-width:40px;padding:5px;font-size:10px}.poster{width:36px}.album-head{width:76%}.english{font-size:10px}.mast{padding-top:10px}.trackMain .ordinal{width:16px;font-size:11px}.source button{min-width:94px;min-height:32px;font-size:13px;padding:6px 10px}.source{margin-top:8px}body{padding-bottom:145px}.keyboard{display:none}.vbar{gap:5px;padding-top:3px}.vbar b{font-size:13px}.vbar small{font-size:9px}.vbar button{width:31px;height:31px}}
+@media(min-width:480px) and (max-width:960px) and (orientation:landscape) and (max-height:560px){main{width:min(94vw,720px);grid-template-areas:"stage title" "stage tracks";grid-template-columns:1.05fr 1fr;column-gap:22px;row-gap:15px}.track{min-height:50px;padding:0 6px;gap:7px}.trackMain{gap:8px}.trackMain .name{font-size:14px}.trackMain .name small{font-size:10px}.track time{font-size:11px}.filmButton{min-width:40px;padding:5px;font-size:10px}.poster{width:36px}.album-head{width:76%}.english{font-size:10px}.mast{padding-top:10px}.trackMain .ordinal{width:16px;font-size:11px}.source button{min-width:94px;min-height:32px;font-size:13px;padding:6px 10px}.source{margin-top:8px}body{padding-bottom:145px}.keyboard{display:none}.vbar{gap:5px;padding-top:3px}.vbar b{font-size:13px}.vbar small{font-size:9px}.vbar button{width:31px;height:31px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 

@@ -3,7 +3,7 @@
   document.documentElement.classList.remove('no-js');
   const $ = id => document.getElementById(id);
   const tracks = window.ORBIT_ALBUM;
-  const audio = $('audio'), video = $('video'), liner = $('liner');
+  const audio = $('audio'), monitor = $('monitor'), liner = $('liner');
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   const pad = n => String(n).padStart(2,'0');
   const clamp = (n, lo, hi) => Math.min(hi,Math.max(lo,n));
@@ -24,7 +24,6 @@
     playPause:'<path class="triangle" d="M4 2v20l15-10z" fill="currentColor" stroke="none"/><path class="pauseBars" d="M23 3h5v18h-5zm8 0h5v18h-5z" fill="currentColor" stroke="none"/>',
     lyrics:'<g fill="currentColor" stroke="none"><rect x="2" y="5" width="3" height="3" rx=".6"/><rect x="2" y="10.5" width="3" height="3" rx=".6"/><rect x="2" y="16" width="3" height="3" rx=".6"/><rect x="8" y="5" width="14" height="3" rx=".6"/><rect x="8" y="10.5" width="14" height="3" rx=".6"/><rect x="8" y="16" width="11" height="3" rx=".6"/></g>',
     cd:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.4"/><path d="M5.7 12a6.3 6.3 0 0 1 6.3-6.3M18.3 12a6.3 6.3 0 0 1-6.3 6.3"/>',
-    film:'<rect x="1.75" y="4" width="20.5" height="16" rx="3.5"/><path fill="currentColor" stroke="none" d="M10 8.2v7.6l6-3.8z"/>',
     x:'<path d="m6 6 12 12M6 18 18 6"/>',
     youtube:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M22.5 6a4 4 0 0 0-3-2C15 3.4 9 3.4 4.5 4a4 4 0 0 0-3 2C.7 9 .7 15 1.5 18a4 4 0 0 0 3 2c4.5.6 10.5.6 15 0a4 4 0 0 0 3-2c.8-3 .8-9 0-12ZM10 8v8l6-4z"/>'
   };
@@ -44,15 +43,15 @@
   }
   const state={index:0,film:false,repeat:0,captions:true,follow:true,src:'',serial:0,requested:false,position:0,level:.75};
   const track=()=>tracks[state.index];
-  const current=()=>state.film?video:audio;
-  const time=()=>current().readyState>=1 && state.src ? current().currentTime : state.position;
-  const isPlaying=()=>!current().paused && !current().ended;
+  const time=()=>!state.film && state.src && audio.readyState>=1 ? audio.currentTime : state.position;
+  const isPlaying=()=>state.film ? filmPlaying : !audio.paused && !audio.ended;
+  const watchUrl=()=> 'https://www.youtube.com/watch?v='+track().id;
   const setText=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
   const setPressed=(el,v)=>el.setAttribute('aria-pressed',String(v));
   const show=(el,yes)=>el.hidden=!yes;
-  const segmentLabel=()=>state.index===3?'สตอรีบอร์ด':'MV';
-  let hls=null, hlsReady, flash='',flashTimer, toastTimer, activeLine=-1, lyricRows=[], pendingSeek=null;
-  let captionsTrack=null, dragging=false, previousStatus='', bufferTimer;
+  let flash='',flashTimer, toastTimer, activeLine=-1, lyricRows=[], pendingSeek=null;
+  let dragging=false, previousStatus='';
+  let youtubeAPI, player, filmReady=false, filmPlaying=false, filmClock, readyTimer, visibility;
   function notify(s){
     clearTimeout(toastTimer);setText('toast',s);show($('toast'),true);
     toastTimer=setTimeout(()=>show($('toast'),false),2200);
@@ -111,7 +110,6 @@
       $('play').setAttribute('aria-label',play?'พักเพลง':'เล่นเพลง');
       $('disc').setAttribute('aria-label',play?'กดแผ่นซีดีเพื่อพัก':'กดแผ่นซีดีเพื่อเล่น');
     }
-    show($('startFilm'),state.film&&!play&&!state.requested&&!state.src);
     if('mediaSession' in navigator && state.src){
       navigator.mediaSession.playbackState=play?'playing':'paused';
     }
@@ -120,17 +118,15 @@
   const equalizer='<i></i><i></i><i></i><i></i>';
   const rows=tracks.map((t,i)=>{
     const li=document.createElement('li');li.className='track';
-    const title=i===3?'สตอรีบอร์ด':'MV';
-    li.innerHTML='<button class="trackMain" type="button"><span class="ordinal" aria-hidden="true"></span><span class="poster"><img src="art/'+t.slug+'.webp" alt="" width="640" height="360"></span><span class="name"></span><time>'+elapsed(Math.round(t.length))+'</time></button><button class="filmButton" type="button">'+icon('film')+'<span>'+(i===3?'วิดีโอ':'MV')+'</span></button>';
+    li.innerHTML='<button class="trackMain" type="button"><span class="ordinal" aria-hidden="true"></span><span class="poster"><img src="art/'+t.slug+'.webp?v=yt1" alt="" width="640" height="360"></span><span class="name"></span><time>'+elapsed(Math.round(t.length))+'</time></button><button class="filmButton" type="button">'+icon('youtube')+'<span>MV</span></button>';
     const name=li.querySelector('.name');
     name.textContent=t.short;
     const small=document.createElement('small');
-    small.textContent=i===3?'Unification · สตอรีบอร์ด':i===1?'เสาร์ทุกวัน':t.en;
+    small.textContent=i===1?'เสาร์ทุกวัน':t.en;
     name.append(small);
     const main=li.querySelector('.trackMain'), movie=li.querySelector('.filmButton');
-    main.setAttribute('aria-label','เล่นเพลง '+t.title);
-    movie.setAttribute('aria-label','ดู'+title+' '+t.title);movie.title='ดู'+title+' • '+t.title;
-    main.onclick=()=>{if(i===state.index)toggle();else choose(i,state.film,true,0);};
+    movie.setAttribute('aria-label','ดู MV '+t.title+' จาก YouTube');movie.title='ดู MV • '+t.title;
+    main.onclick=()=>{if(i===state.index)toggle();else choose(i,state.film,true,0);if(state.film)focusStage()};
     movie.onclick=()=>{if(i===state.index && state.film)toggle();else choose(i,true,true,i===state.index?time():0);focusStage()};
     $('tracks').append(li);
     return li;
@@ -141,17 +137,19 @@
       const active=i===state.index;
       if(active)li.setAttribute('aria-current','true');else li.removeAttribute('aria-current');
       li.querySelector('.ordinal').innerHTML=active?equalizer:pad(i+1);
+      li.querySelector('.trackMain').setAttribute('aria-label',(state.film?'เล่น MV ':'เล่นเพลง ')+tracks[i].title);
       setPressed(li.querySelector('.filmButton'),active&&state.film);
     });
     show($('deckWrap'),!state.film);show($('cinema'),state.film);
     setPressed($('watch'),state.film);setPressed($('listen'),!state.film);
-    setText('watchLabel','ดู '+segmentLabel());
-    setText('filmKind',segmentLabel()+'  /  '+pad(state.index+1));
-    setText('filmTitle',t.title);video.setAttribute('aria-label',segmentLabel()+' '+t.title);
+    setText('filmKind','MV '+pad(state.index+1));
+    setText('filmTitle',t.title);
+    $('filmLink').href=watchUrl();
+    $('filmLink').setAttribute('aria-label','เปิด '+t.title+' ใน YouTube แท็บใหม่');
+    setText('shareLabel',state.film?'แชร์ MV':'แชร์เพลง');
     $('seek').max=t.length;digits('num',pad(state.index+1));
-    setText('nowPlaying',(state.film?segmentLabel():'เพลง')+' '+t.title);
-    document.title=(state.film?segmentLabel()+' • ':'')+t.title+' — เรื่องในเงา | LOST IN SPACE';
-    video.poster='art/'+t.slug+'.webp';
+    setText('nowPlaying',(state.film?'MV':'เพลง')+' '+t.title);
+    document.title=(state.film?'MV • ':'')+t.title+' — เรื่องในเงา | LOST IN SPACE';
     if(liner.open)renderLyrics();
     updateStatus();fitText();
   }
@@ -161,46 +159,131 @@
   }
 
 
-  function busy(yes){
-    clearTimeout(bufferTimer);show($('busy'),false);
-    if(yes&&state.film) bufferTimer=setTimeout(()=>show($('busy'),true),490);
-  }
   function unload(){
     ++state.serial;
-    state.requested=false;
-    state.src='';pendingSeek=null;
-    audio.pause();video.pause();
-    if(hls){hls.destroy();hls=null}
-    if(captionsTrack){captionsTrack.remove();captionsTrack=null}
-    for (const el of [video,audio]){
-      if(el.hasAttribute('src')){el.removeAttribute('src');el.load()}
-    }
-    busy(false);show($('error'),false);
+    state.requested=false;state.src='';pendingSeek=null;
+    clearInterval(filmClock);clearTimeout(readyTimer);
+    visibility?.disconnect();visibility=null;
+    filmReady=filmPlaying=false;
+    player?.destroy();player=null;
+    monitor.replaceChildren();
+    audio.pause();
+    if(audio.hasAttribute('src')){audio.removeAttribute('src');audio.load()}
+    if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
+    show($('error'),false);
   }
   function playbackError(message){
-    const position=time();
-    unload();state.position=position;updateStatus();
+    state.requested=false;filmPlaying=false;
+    clearInterval(filmClock);clearTimeout(readyTimer);
+    updateStatus();
     const box=$('error');box.textContent=message+' ';
-    const retry=document.createElement('button');retry.type='button';retry.textContent='ลองอีกครั้ง';retry.onclick=start;
+    const retry=document.createElement('button');retry.type='button';retry.textContent='ลองอีกครั้ง';
+    retry.onclick=()=>choose(state.index,state.film,true,time());
     box.append(retry);
-    if(state.film&&track().id){
+    if(state.film){
+      if(time()>1){
+        const restart=document.createElement('button');
+        restart.type='button';restart.textContent='เล่นจากต้นเพลง';
+        restart.onclick=()=>choose(state.index,true,true);
+        box.append(' · ',restart);
+      }
       const fallback=document.createElement('a');fallback.target='_blank';fallback.rel='noopener';
-      fallback.href='https://www.youtube.com/watch?v='+track().id+'&t='+Math.floor(position)+'s';
+      fallback.href=watchUrl()+'&t='+Math.floor(time())+'s';
       fallback.textContent='เปิดใน YouTube ↗';box.append(' · ',fallback);
     }
     show(box,true);
   }
-  function loadLib(){
-    if(window.Hls)return Promise.resolve(window.Hls);
-    if(!hlsReady){
-      hlsReady=new Promise((resolve,reject)=>{
-        const el=document.createElement('script');
-        el.onload=()=>resolve(window.Hls);
-        el.onerror=()=>{hlsReady=null;reject(new Error('video engine'))};
-        el.src='vendor/hls-1.7.5.light.min.js';document.head.append(el);
+  // Load the API only in MV mode. The iframe works on its own if the script is blocked.
+  function loadYouTube(){
+    if(window.YT?.Player)return Promise.resolve(window.YT);
+    if(!youtubeAPI){
+      youtubeAPI=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        window.onYouTubeIframeAPIReady=()=>resolve(window.YT);
+        script.onerror=()=>{youtubeAPI=null;script.remove();reject(new Error('YouTube API'))};
+        script.src='https://www.youtube.com/iframe_api';
+        document.head.append(script);
       });
     }
-    return hlsReady;
+    return youtubeAPI;
+  }
+  function syncFilm(){
+    if(!filmReady)return;
+    const sec=player.getCurrentTime();
+    if(Number.isFinite(sec))state.position=clamp(sec,0,track().length);
+    const vol=player.isMuted()?0:player.getVolume();
+    if(Number.isFinite(vol)&&vol!==Math.round(state.level*100))setLevel(vol/100,false);
+    tick();
+  }
+  function playFilm(){
+    if(!filmReady||!state.requested)return;
+    visibility?.disconnect();
+    // A tap on a track can scroll the player back into view on small screens.
+    if(!window.IntersectionObserver){player.playVideo();return}
+    const serial=state.serial;
+    visibility=new IntersectionObserver(([entry],observer)=>{
+      if(serial!==state.serial||observer!==visibility||!state.requested||entry.intersectionRatio<=.5)return;
+      observer.disconnect();visibility=null;
+      player.playVideo();
+    },{threshold:.51});
+    visibility.observe(monitor);
+  }
+  function openFilm(play){
+    const serial=state.serial,t=track();
+    state.src=t.id;state.requested=play;
+    const frame=document.createElement('iframe');
+    frame.id='youtube-'+serial;
+    frame.title='MV '+t.title+' — เรื่องในเงา (YouTube)';
+    frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
+    frame.allowFullscreen=true;
+    frame.referrerPolicy='strict-origin-when-cross-origin';
+    const url=new URL('https://www.youtube-nocookie.com/embed/'+t.id);
+    url.search=new URLSearchParams({enablejsapi:1,origin:location.origin,playsinline:1,controls:1,rel:0,hl:'th'});
+    if(state.position>=1)url.searchParams.set('start',Math.floor(state.position));
+    frame.src=url.href;
+    monitor.style.backgroundImage='url("art/'+t.slug+'.webp?v=yt1")';
+    monitor.replaceChildren(frame);
+    setSession();
+    const live=()=>serial===state.serial;
+    const unavailable=()=>{
+      if(live()&&!filmReady)playbackError('เชื่อมต่อกับ YouTube ไม่ได้');
+    };
+    readyTimer=setTimeout(unavailable,15000);
+    loadYouTube().then(YT=>{
+      if(!live())return;
+      player=new YT.Player(frame,{events:{
+        onReady:({target})=>{
+          if(!live())return;
+          clearTimeout(readyTimer);show($('error'),false);
+          filmReady=true;
+          target.setVolume(Math.round(state.level*100));
+          if(pendingSeek!==null){target.seekTo(pendingSeek,true);pendingSeek=null}
+          if(state.requested&&!filmPlaying)playFilm();
+        },
+        onStateChange:({data})=>{
+          if(!live())return;
+          if(data===YT.PlayerState.PLAYING){
+            show($('error'),false);
+            filmPlaying=state.requested=true;
+            clearInterval(filmClock);filmClock=setInterval(syncFilm,200);
+            syncFilm();updateStatus();
+          }else if(data===YT.PlayerState.PAUSED||data===YT.PlayerState.ENDED){
+            clearInterval(filmClock);
+            filmPlaying=state.requested=false;
+            syncFilm();updateStatus();
+            if(data===YT.PlayerState.ENDED)finished();
+          }
+        },
+        onAutoplayBlocked:()=>{
+          if(!live()||filmPlaying)return;
+          state.requested=false;updateStatus();notify('แตะปุ่มเล่นบนวิดีโอเพื่อเริ่ม');
+        },
+        onError:({data})=>{
+          if(!live())return;
+          playbackError(data===5&&time()>1?'YouTube เล่นช่วงนี้ไม่ได้':'เล่น MV ในหน้านี้ไม่ได้');
+        }
+      }});
+    }).catch(unavailable);
   }
   function setSession(){
     if(!('mediaSession' in navigator) || !window.MediaMetadata)return;
@@ -209,75 +292,48 @@
       artwork:[{src:'art/cover-192.png',sizes:'192x192',type:'image/png'},{src:'art/cover.jpg',sizes:'1000x1000',type:'image/jpeg'}]
     });
   }
-  function playMedia(el,serial){
-    if(serial!==state.serial||!state.requested)return;
-    const task=el.play();
-    if(task)task.catch(error=>{
+  function start(){
+    if(!$('error').hidden){choose(state.index,state.film,true,time());return}
+    state.requested=true;
+    if(state.film){playFilm();return}
+    const serial=state.serial;
+    if(!state.src){
+      state.src=track().slug+'.mp3';
+      pendingSeek=state.position;
+      setSession();audio.src='media/'+state.src;audio.load();
+    }else if(audio.ended)seek(0);
+    audio.play().catch(error=>{
       if(serial!==state.serial||error.name==='AbortError')return;
       if(error.name==='NotAllowedError'){
-        state.requested=false;busy(false);updateStatus();if(state.film)show($('startFilm'),true);
-        notify('กดเล่นอีกครั้งเพื่อเริ่ม');return;
+        state.requested=false;updateStatus();notify('กดเล่นอีกครั้งเพื่อเริ่ม');return;
       }
       playbackError('เล่นไฟล์นี้ไม่ได้');
     });
   }
-  async function start(){
-    const el=current(),serial=state.serial,t=track();
-    show($('error'),false);state.requested=true;
-    if(state.src){
-      if(el.ended)seek(0);
-      if(el.hasAttribute('src')||el.srcObject)playMedia(el,serial);
-      else if(hls)hls.startLoad(state.position);
-      return;
-    }
-    state.src=t.slug+(state.film?'/index.m3u8':'.mp3');
-    pendingSeek=state.position;
-    const src='media/'+state.src;
-    setSession();
-    if(!state.film){
-      audio.src=src;audio.load();playMedia(audio,serial);return;
-    }
-    busy(true);show($('startFilm'),false);
-    captionsTrack=document.createElement('track');
-    Object.assign(captionsTrack,{kind:'captions',label:'ไทย',srclang:'th',default:true,src:'media/'+t.slug+'/thai.vtt'});
-    video.append(captionsTrack);
-    if(video.canPlayType('application/vnd.apple.mpegurl')||video.canPlayType('application/x-mpegURL')){
-      video.src=src;video.load();playMedia(video,serial);return;
-    }
-    try{
-      const Hls=await loadLib();
-      if(serial!==state.serial)return;
-      if(!Hls?.isSupported()){playbackError('เบราว์เซอร์นี้ไม่รองรับวิดีโอ');return}
-      hls=new Hls({startPosition:state.position,maxBufferLength:34,maxMaxBufferLength:55,backBufferLength:24,enableWorker:true,capLevelToPlayerSize:true});
-      let networkRetry=0,decodeRetry=0;
-      hls.on(Hls.Events.ERROR,(_,d)=>{
-        if(serial!==state.serial||!d.fatal)return;
-        if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&networkRetry++<1){hls.startLoad(time());return}
-        if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&decodeRetry++<1){hls.recoverMediaError();return}
-        playbackError('โหลดวิดีโอไม่ได้');
-      });
-      hls.on(Hls.Events.MANIFEST_PARSED,()=>playMedia(video,serial));
-      hls.attachMedia(video);
-      hls.loadSource(new URL(src,location.href).href);
-    }catch(error){if(serial===state.serial)playbackError('เริ่มวิดีโอไม่ได้')}
-  }
   function pause(){
-    state.requested=false;current().pause();busy(false);updateStatus();
+    state.requested=false;
+    if(state.film){
+      visibility?.disconnect();visibility=null;
+      if(filmReady)player.pauseVideo();
+    }else audio.pause();
+    updateStatus();
   }
   function toggle(){
     if(isPlaying()||state.requested)pause();else start();
   }
   function stop(){
+    if(state.film){choose(state.index,true);return}
     unload();state.position=0;updateStatus();
-    if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
   }
   function seek(sec){
     const t=clamp(sec,0,track().length-.05);
     state.position=t;
-    const el=current();
-    if(state.src&&el.readyState>=1){
+    if(state.film){
+      if(filmReady)player.seekTo(t,true);
+      else pendingSeek=t;
+    }else if(state.src&&audio.readyState>=1){
       pendingSeek=null;
-      try{el.currentTime=t}catch{pendingSeek=t}
+      try{audio.currentTime=t}catch{pendingSeek=t}
     }else pendingSeek=t;
     tick();
   }
@@ -291,7 +347,8 @@
     activeLine=-1;dragging=false;flash='';clearTimeout(flashTimer);
     renderSelection();
     if(save&&location.hash!==deepLink())history.replaceState(null,'',deepLink());
-    if(play)start();
+    if(film)openFilm(play);
+    else if(play)start();
   }
   function route(){
     const hash=location.hash.slice(1), film=hash.startsWith('video/');
@@ -300,7 +357,7 @@
   }
   function switchMode(film){
     if(film===state.film){toggle();return}
-    const play=isPlaying()||state.requested||!state.src;
+    const play=isPlaying()||state.requested||!state.src||(state.film&&time()===0);
     choose(state.index,film,play,time());
     focusStage();
   }
@@ -316,51 +373,43 @@
     $('repeat').classList.toggle('on',!!state.repeat);
     announce(th);
   }
-  function setLevel(value){
+  function setLevel(value,send=true){
     state.level=clamp(value,0,1);
-    for(const el of [audio,video]){
-      if(Math.abs(el.volume-state.level)>.001)el.volume=state.level;
-      if(el.muted&&value>0)el.muted=false;
+    if(Math.abs(audio.volume-state.level)>.001)audio.volume=state.level;
+    if(audio.muted&&value>0)audio.muted=false;
+    if(send&&filmReady){
+      player.setVolume(Math.round(state.level*100));
+      if(player.isMuted()&&value>0)player.unMute();
     }
     $('volume').value=String(Math.round(state.level*100));
     $('deck').style.setProperty('--vol',$('volume').value+'%');
     $('volume').setAttribute('aria-valuetext',$('volume').value+'%');
   }
-  for(const el of [audio,video]){
-    const live=()=>el===current()&&!!state.src;
-    el.addEventListener('loadedmetadata',()=>{
-      if(!live())return;
-      if(pendingSeek!==null){
-        const target=pendingSeek;pendingSeek=null;
-        if(target>.02)el.currentTime=Math.min(target,el.duration-.03);
-      }
-      if(el===video&&captionsTrack?.track)captionsTrack.track.mode='showing';
-      updateStatus();
-    });
-    el.addEventListener('play',()=>{if(live()){state.requested=true;updateStatus()}});
-    el.addEventListener('playing',()=>{if(live()){state.requested=true;busy(false);updateStatus()}});
-    el.addEventListener('timeupdate',()=>{
-      if(live() && el.readyState>=1 && pendingSeek===null){state.position=el.currentTime;tick()}
-    });
-    el.addEventListener('waiting',()=>{if(live()&&!el.paused)busy(true)});
-    el.addEventListener('canplay',()=>{if(live())busy(false)});
-    el.addEventListener('pause',()=>{
-      if(!live()||!el.paused||el.readyState<1)return;
-      state.requested=false;busy(false);updateStatus();
-    });
-    el.addEventListener('ended',()=>{
-      if(!live()||!el.ended)return;
-      if(state.repeat===2){seek(0);start()}
-      else if(state.index<tracks.length-1||state.repeat===1)skip(1);
-      else choose(0,state.film,false);
-    });
-    el.addEventListener('error',()=>{
-      if(!live()||!el.error||el.error.code===1||hls)return;
-      playbackError(state.film?'โหลดวิดีโอไม่ได้':'โหลดเพลงไม่ได้');
-    });
+  function finished(){
+    if(state.repeat===2){seek(0);start()}
+    else if(state.index<tracks.length-1||state.repeat===1)skip(1);
+    else choose(0,state.film,false);
   }
-  video.addEventListener('volumechange',()=>{
-    if(state.film&&!video.muted&&Math.abs(video.volume-state.level)>.001)setLevel(video.volume);
+  const audioLive=()=>!state.film&&!!state.src;
+  audio.addEventListener('loadedmetadata',()=>{
+    if(!audioLive())return;
+    if(pendingSeek!==null){
+      const target=pendingSeek;pendingSeek=null;
+      if(target>.02)audio.currentTime=Math.min(target,audio.duration-.03);
+    }
+    updateStatus();
+  });
+  audio.addEventListener('play',()=>{if(audioLive()){state.requested=true;updateStatus()}});
+  audio.addEventListener('timeupdate',()=>{
+    if(audioLive()&&audio.readyState>=1&&pendingSeek===null){state.position=audio.currentTime;tick()}
+  });
+  audio.addEventListener('pause',()=>{
+    if(!audioLive()||!audio.paused||audio.readyState<1)return;
+    state.requested=false;updateStatus();
+  });
+  audio.addEventListener('ended',()=>{if(audioLive()&&audio.ended)finished()});
+  audio.addEventListener('error',()=>{
+    if(audioLive()&&audio.error&&audio.error.code!==1)playbackError('โหลดเพลงไม่ได้');
   });
   $('volume').oninput=e=>{setLevel(+e.target.value/100);announce('VOL  '+$('volume').value)};
   $('seek').oninput=e=>{
@@ -370,7 +419,8 @@
   $('seek').onchange=()=>{dragging=false;tick()};
   $('seek').onblur=()=>{dragging=false};
   $('seek').onpointercancel=()=>{dragging=false};
-  $('play').onclick=$('disc').onclick=$('linePlay').onclick=$('startFilm').onclick=toggle;
+  $('play').onclick=$('disc').onclick=$('linePlay').onclick=toggle;
+  $('filmLink').onclick=$('ytLink').onclick=pause;
   $('stop').onclick=stop;$('repeat').onclick=repeat;
   $('prev').onclick=$('vprev').onclick=()=>skip(-1);
   $('next').onclick=$('vnext').onclick=()=>skip(1);
@@ -391,9 +441,7 @@
     const t=track();
     setText('linerNumber','TRACK '+pad(state.index+1)+'  /  04');
     setText('linerTitle',t.title);
-    show($('ytLink'),!!t.id);
-    if(t.id)$('ytLink').href='https://www.youtube.com/watch?v='+t.id;
-    else $('ytLink').removeAttribute('href');
+    $('ytLink').href=watchUrl();
     lyricRows=t.cues.map(([sec,_,line])=>{
       const button=document.createElement('button');
       const stamp=document.createElement('span');
@@ -442,7 +490,7 @@
     }
   };
   document.addEventListener('keydown',e=>{
-    if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||e.target.matches('input,textarea,video,[contenteditable=true]'))return;
+    if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||e.target.matches('input,textarea,iframe,[contenteditable=true]'))return;
     if(document.querySelector('dialog[open]')&&!liner.open)return;
     if(e.code==='Space'&&e.target.matches('button:focus-visible,a:focus-visible'))return;
     let action;
