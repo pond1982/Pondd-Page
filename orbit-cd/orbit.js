@@ -2,7 +2,20 @@
   'use strict';
   document.documentElement.classList.remove('no-js');
   const $ = id => document.getElementById(id);
-  const tracks = window.ORBIT_ALBUM;
+  // Resolve both entry points against one fixed base, even after a disc change.
+  const root = new URL(document.baseURI);
+  $('orbitRoot').href = root.href;
+  const albums = {
+    space: {tracks:window.ORBIT_ALBUM, order:'01', title:'พันล้านเช้า', tag:'LOST IN SPACE',
+      artist:'เรื่องในเงา', duration:'17:15', disc:'disc', deck:'deck', cover:'cover', icon:'favicon', url:root},
+    dolls: {tracks:window.ORBIT_DOLLS, order:'02', title:'พรุ่งนี้ค่อยหนี', tag:'DOOMSDAY’S DOLLS',
+      artist:'DOOMSDAY’S DOLLS', duration:'13:58', disc:'dolls-disc', deck:'dolls-deck',
+      cover:'dolls', icon:'dolls-icon', url:new URL('dolls/',root)}
+  };
+  let key=document.body.dataset.album, album=albums[key], tracks=album.tracks, rows=[];
+  const other=()=>key==='dolls'?'space':'dolls';
+  const bookmarks=new Map();
+  const art=name=>'art/'+name+'.webp';
   const audio = $('audio'), monitor = $('monitor'), liner = $('liner');
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   const pad = n => String(n).padStart(2,'0');
@@ -45,7 +58,15 @@
   const track=()=>tracks[state.index];
   const time=()=>!state.film && state.src && audio.readyState>=1 ? audio.currentTime : state.position;
   const isPlaying=()=>state.film ? filmPlaying : !audio.paused && !audio.ended;
-  const watchUrl=()=> 'https://www.youtube.com/watch?v='+track().id;
+  const watchUrl=()=>track().id?'https://www.youtube.com/watch?v='+track().id:'';
+  const timedLines=()=>state.film&&track().filmCues ? track().filmCues : track().cues;
+  const duration=()=>state.film&&track().filmLength ? track().filmLength : track().length;
+  // The found-phone cut starts eight seconds before the album arrangement.
+  const albumTime=()=>Math.max(0,time()-(state.film ? track().filmOffset||0 : 0));
+  function atMode(film){
+    const t=albumTime();
+    return film&&t>0?t+(track().filmOffset||0):Math.min(t,track().length-.1);
+  }
   const setText=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
   const setPressed=(el,v)=>el.setAttribute('aria-pressed',String(v));
   const show=(el,yes)=>el.hidden=!yes;
@@ -67,9 +88,71 @@
     const f=Math.min(1,(parent.clientWidth-3)/Math.max(1,w));
     txt.style.transform='scale('+f+')';
   }
+  const strips=new Map(), bars=$('bars');
+  for(let i=0;i<16;i++)bars.append(document.createElement('i'));
+  let meterTimer, meterFrame=-1;
+  function loadStrip(){
+    const t=track(), slug=t.slug;
+    if(!state.captions||state.film||strips.has(slug))return;
+    strips.set(slug,null);
+    fetch('media/'+slug+'.vu').then(r=>{
+      if(!r.ok)throw Error('meter');
+      return r.arrayBuffer();
+    }).then(raw=>{
+      if(raw.byteLength%16 || Math.abs(raw.byteLength/256-t.length)>.1)throw Error('meter length');
+      strips.set(slug,new Uint8Array(raw));
+      if(track().slug===slug){meterFrame=-1;meter()}
+    }).catch(()=>{strips.delete(slug)}); // Audio and lyrics work without the optional analyzer.
+  }
+  function meter(){
+    const samples=strips.get(track().slug);
+    const visible=state.captions&&!state.film&&!reduced.matches&&!!samples&&(isPlaying()||time()>0);
+    show(bars,visible);show($('indicator'),!visible);
+    if(!visible){meterFrame=-1;return}
+    const frame=Math.min(samples.length/16-1,Math.floor(Math.max(0,time())*16));
+    if(frame===meterFrame)return;
+    meterFrame=frame;
+    for(let i=0;i<16;i++){
+      const h=Math.round(samples[frame*16+i]*8/255);
+      bars.children[i].style.setProperty('--signal',(h*12.5)+'%');
+    }
+  }
+  function meterLoop(){
+    clearInterval(meterTimer);
+    if(state.film||!state.captions||document.hidden||audio.paused)return;
+    if(!reduced.matches)loadStrip();
+    meterTimer=setInterval(()=>{
+      if(audio.paused||state.film){clearInterval(meterTimer);return}
+      updateLyrics(time()); meter();
+    },reduced.matches?150:62);
+  }
+  document.addEventListener('visibilitychange',meterLoop);
+  reduced.addEventListener?.('change',()=>{meterLoop();meter()});
+  function updateLyrics(sec){
+    const list=timedLines();
+    let idx=-1;
+    for(let i=0;i<list.length && list[i][0]<=sec;i++){
+      const end=list[i][1], next=list[i+1];
+      if(sec<end||(next&&next[0]-end<1.15))idx=i;
+    }
+    setActiveLine(idx);
+    redrawLine();
+  }
   function redrawLine(){
-    const txt=flash || ((isPlaying()||time()>0) && state.captions && activeLine>=0 ? track().cues[activeLine][2] : track().short);
-    if($('lcdLine').textContent!==txt){ setText('lcdLine',txt);fitText() }
+    const sec=time(), list=timedLines();
+    const stopped=!isPlaying()&&sec<=.01&&!state.requested;
+    const txt=state.captions ? (!stopped&&activeLine>=0?list[activeLine][2]:'') : (flash||track().short);
+    show($('lcdLine'),!!txt);show($('lcdRest'),!txt);
+    if(txt){
+      if($('lcdLine').textContent!==txt){setText('lcdLine',txt);fitText()}
+    }else{
+      setText('lcdLine','');
+      const coming=list.find(c=>c[0]>sec);
+      const phase=stopped?'READY':!coming?'OUTRO':coming===list[0]?'INTRO':'INSTR.';
+      setText('phase',phase);
+      digits('countdown',elapsed(stopped?Math.round(duration()):Math.ceil((coming?coming[0]:duration())-sec),true));
+    }
+    setText('modeLabel',state.captions&&flash?flash:['NORMAL','REP ALL','REP 1'][state.repeat]);
   }
   function centerLine(){
     const row=lyricRows[activeLine];
@@ -86,16 +169,15 @@
     centerLine();
   }
   function tick(){
-    const sec=Math.max(0,time()||0), t=track();
+    const sec=Math.max(0,time()||0);
     if(!dragging){
       $('seek').value=sec;
-      $('seek').setAttribute('aria-valuetext',elapsed(sec)+' จาก '+elapsed(Math.round(t.length)));
-      $('deck').style.setProperty('--played',Math.min(100,sec/t.length*100)+'%');
+      $('seek').setAttribute('aria-valuetext',elapsed(sec)+' จาก '+elapsed(Math.round(duration())));
+      $('deck').style.setProperty('--played',Math.min(100,sec/duration()*100)+'%');
     }
     digits('timer',elapsed(sec,true));
     setText('lineTime',elapsed(sec));
-    setActiveLine(t.cues.findIndex(([start,end])=>sec>=start && sec<end));
-    redrawLine();
+    updateLyrics(sec);meter();
   }
   function updateStatus(){
     const play=isPlaying(), sec=time();
@@ -108,7 +190,7 @@
       $('indicator').innerHTML=icon(status.toLowerCase());
       $('linePlay').innerHTML=icon(play?'pause':'play');
       $('play').setAttribute('aria-label',play?'พักเพลง':'เล่นเพลง');
-      $('disc').setAttribute('aria-label',play?'กดแผ่นซีดีเพื่อพัก':'กดแผ่นซีดีเพื่อเล่น');
+      meterLoop();
     }
     if('mediaSession' in navigator && state.src){
       navigator.mediaSession.playbackState=play?'playing':'paused';
@@ -116,40 +198,57 @@
     tick();
   }
   const equalizer='<i></i><i></i><i></i><i></i>';
-  const rows=tracks.map((t,i)=>{
-    const li=document.createElement('li');li.className='track';
-    li.innerHTML='<button class="trackMain" type="button"><span class="ordinal" aria-hidden="true"></span><span class="poster"><img src="art/'+t.slug+'.webp?v=yt1" alt="" width="640" height="360"></span><span class="name"></span><time>'+elapsed(Math.round(t.length))+'</time></button><button class="filmButton" type="button">'+icon('youtube')+'<span>MV</span></button>';
-    const name=li.querySelector('.name');
-    name.textContent=t.short;
-    const small=document.createElement('small');
-    small.textContent=i===1?'เสาร์ทุกวัน':t.en;
-    name.append(small);
-    const main=li.querySelector('.trackMain'), movie=li.querySelector('.filmButton');
-    movie.setAttribute('aria-label','ดู MV '+t.title+' จาก YouTube');movie.title='ดู MV • '+t.title;
-    main.onclick=()=>{if(i===state.index)toggle();else choose(i,state.film,true,0);if(state.film)focusStage()};
-    movie.onclick=()=>{if(i===state.index && state.film)toggle();else choose(i,true,true,i===state.index?time():0);focusStage()};
-    $('tracks').append(li);
-    return li;
-  });
+  function buildTracks(){
+    $('tracks').replaceChildren();
+    rows=tracks.map((t,i)=>{
+      const li=document.createElement('li');li.className='track';
+      const src=key==='space'?art(t.slug)+'?v=yt1':art(i<2?'dolls-night':'dolls-disc');
+      li.innerHTML='<button class="trackMain" type="button"><span class="ordinal" aria-hidden="true"></span><span class="poster"><img src="'+src+'" alt="" width="640" height="360"></span><span class="name"></span><time>'+elapsed(Math.round(t.length))+'</time></button><button type="button" class="filmButton">'+icon(t.id?'youtube':'lyrics')+'<span>'+(t.id?'MV':'เนื้อเพลง')+'</span></button>';
+      const name=li.querySelector('.name');
+      name.textContent=t.short;
+      const small=document.createElement('small');
+      small.textContent=key==='space'&&i===1?'เสาร์ทุกวัน':t.en;
+      name.append(small);
+      const main=li.querySelector('.trackMain'), movie=li.querySelector('.filmButton');
+      if(t.id){
+        movie.setAttribute('aria-label','ดู MV '+t.title+' จาก YouTube');movie.title='ดู MV • '+t.title;
+        movie.onclick=()=>{if(i===state.index&&state.film)toggle();else choose(i,true,true,i===state.index?atMode(true):0);focusStage()};
+      }else{
+        movie.classList.add('wordButton');
+        movie.setAttribute('aria-label','อ่านเนื้อเพลง '+t.title);movie.title='เนื้อเพลง • '+t.title;
+        movie.onclick=()=>{if(i!==state.index)choose(i,false,isPlaying());lyrics()};
+      }
+      main.onclick=()=>{
+        if(i===state.index)toggle();else choose(i,state.film&&!!t.id,true,0);
+        if(state.film)focusStage();
+      };
+      $('tracks').append(li);
+      return li;
+    });
+  }
   function renderSelection(){
     const t=track();
     rows.forEach((li,i)=>{
       const active=i===state.index;
       if(active)li.setAttribute('aria-current','true');else li.removeAttribute('aria-current');
       li.querySelector('.ordinal').innerHTML=active?equalizer:pad(i+1);
-      li.querySelector('.trackMain').setAttribute('aria-label',(state.film?'เล่น MV ':'เล่นเพลง ')+tracks[i].title);
-      setPressed(li.querySelector('.filmButton'),active&&state.film);
+      li.querySelector('.trackMain').setAttribute('aria-label',(state.film&&tracks[i].id?'เล่น MV ':'เล่นเพลง ')+tracks[i].title);
+      if(tracks[i].id)setPressed(li.querySelector('.filmButton'),active&&state.film);
     });
     show($('deckWrap'),!state.film);show($('cinema'),state.film);
     setPressed($('watch'),state.film);setPressed($('listen'),!state.film);
     setText('filmKind','MV '+pad(state.index+1));
     setText('filmTitle',t.title);
-    $('filmLink').href=watchUrl();
+    $('cinema').classList.toggle('portrait',!!t.portrait);
+    if(t.id)$('filmLink').href=watchUrl();else $('filmLink').removeAttribute('href');
+    $('watch').innerHTML=t.id?icon('youtube')+'ดู MV':icon('lyrics')+'เนื้อเพลง';
+    $('watch').title=t.id?'ดู MV จาก YouTube ในหน้านี้':'เนื้อเพลง (L)';
+    if(!t.id)$('watch').removeAttribute('aria-pressed');
     $('filmLink').setAttribute('aria-label','เปิด '+t.title+' ใน YouTube แท็บใหม่');
     setText('shareLabel',state.film?'แชร์ MV':'แชร์เพลง');
-    $('seek').max=t.length;digits('num',pad(state.index+1));
+    $('seek').max=duration();digits('num',pad(state.index+1));
     setText('nowPlaying',(state.film?'MV':'เพลง')+' '+t.title);
-    document.title=(state.film?'MV • ':'')+t.title+' — เรื่องในเงา | LOST IN SPACE';
+    document.title=(state.film?'MV • ':'')+t.title+' — '+album.artist+' | '+album.title;
     if(liner.open)renderLyrics();
     updateStatus();fitText();
   }
@@ -160,7 +259,7 @@
 
 
   function unload(){
-    ++state.serial;
+    ++state.serial;clearInterval(meterTimer);meterFrame=-1;
     state.requested=false;state.src='';pendingSeek=null;
     clearInterval(filmClock);clearTimeout(readyTimer);
     visibility?.disconnect();visibility=null;
@@ -169,7 +268,7 @@
     monitor.replaceChildren();
     audio.pause();
     if(audio.hasAttribute('src')){audio.removeAttribute('src');audio.load()}
-    if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
+    if('mediaSession' in navigator){navigator.mediaSession.playbackState='none';navigator.mediaSession.metadata=null}
     show($('error'),false);
   }
   function playbackError(message){
@@ -210,7 +309,7 @@
   function syncFilm(){
     if(!filmReady)return;
     const sec=player.getCurrentTime();
-    if(Number.isFinite(sec))state.position=clamp(sec,0,track().length);
+    if(Number.isFinite(sec))state.position=clamp(sec,0,duration());
     const vol=player.isMuted()?0:player.getVolume();
     if(Number.isFinite(vol)&&vol!==Math.round(state.level*100))setLevel(vol/100,false);
     tick();
@@ -230,10 +329,11 @@
   }
   function openFilm(play){
     const serial=state.serial,t=track();
+    if(!t.id)return;
     state.src=t.id;state.requested=play;
     const frame=document.createElement('iframe');
     frame.id='youtube-'+serial;
-    frame.title='MV '+t.title+' — เรื่องในเงา (YouTube)';
+    frame.title='MV '+t.title+' — '+album.artist+' (YouTube)';
     frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
     frame.allowFullscreen=true;
     frame.referrerPolicy='strict-origin-when-cross-origin';
@@ -241,7 +341,7 @@
     url.search=new URLSearchParams({enablejsapi:1,origin:location.origin,playsinline:1,controls:1,rel:0,hl:'th'});
     if(state.position>=1)url.searchParams.set('start',Math.floor(state.position));
     frame.src=url.href;
-    monitor.style.backgroundImage='url("art/'+t.slug+'.webp?v=yt1")';
+    monitor.style.backgroundImage=t.portrait?'none':'url("art/'+t.slug+'.webp?v=yt1")';
     monitor.replaceChildren(frame);
     setSession();
     const live=()=>serial===state.serial;
@@ -288,8 +388,9 @@
   function setSession(){
     if(!('mediaSession' in navigator) || !window.MediaMetadata)return;
     navigator.mediaSession.metadata=new MediaMetadata({
-      title:track().title,artist:'เรื่องในเงา',album:'พันล้านเช้า • LOST IN SPACE',
-      artwork:[{src:'art/cover-192.png',sizes:'192x192',type:'image/png'},{src:'art/cover.jpg',sizes:'1000x1000',type:'image/jpeg'}]
+      title:track().title,artist:album.artist,album:album.title,
+      artwork:[{src:'art/'+album.cover+'-192.png',sizes:'192x192',type:'image/png'},
+        {src:'art/'+album.cover+'.jpg',sizes:'1000x1000',type:'image/jpeg'}]
     });
   }
   function start(){
@@ -326,7 +427,7 @@
     unload();state.position=0;updateStatus();
   }
   function seek(sec){
-    const t=clamp(sec,0,track().length-.05);
+    const t=clamp(sec,0,duration()-.05);
     state.position=t;
     if(state.film){
       if(filmReady)player.seekTo(t,true);
@@ -342,28 +443,115 @@
   }
   function choose(n,film=false,play=false,sec=0,save=true){
     unload();
-    state.index=(n+tracks.length)%tracks.length;state.film=film;
-    state.position=clamp(sec,0,track().length-.1);
+    state.index=(n+tracks.length)%tracks.length;state.film=film=!!(film&&track().id);
+    state.position=clamp(sec,0,duration()-.1);
     activeLine=-1;dragging=false;flash='';clearTimeout(flashTimer);
     renderSelection();
-    if(save&&location.hash!==deepLink())history.replaceState(null,'',deepLink());
+    if(save&&location.hash!==deepLink())history.replaceState(null,'',album.url.href+deepLink());
     if(film)openFilm(play);
     else if(play)start();
   }
+  let lift,insert,swapping=false;
+  function clearSwap(){
+    clearTimeout(lift);clearTimeout(insert);
+    $('deckWrap').classList.remove('swapping');
+    $('loading').hidden=true;swapping=false;
+  }
+  function moveDisc(old){
+    if(reduced.matches)return;
+    const layer=$('loading'),label=$('movingDisc');
+    label.src=art(old.disc);
+    setText('loadingText','EJECT '+old.order);
+    layer.className='out';layer.hidden=false;
+    $('deckWrap').classList.add('swapping');
+    swapping=true;
+    lift=setTimeout(()=>{
+      label.src=art(album.disc);
+      setText('loadingText','READ '+album.order);
+      layer.className='in';
+    },470);
+    insert=setTimeout(clearSwap,1240);
+  }
+  function mount(which){
+    key=which;album=albums[key];tracks=album.tracks;
+    document.body.dataset.album=key;
+    for(const name in albums){
+      const link=$('select-'+name);
+      if(name===key)link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
+    const hint='เปลี่ยนเป็นแผ่น '+albums[other()].order+' · '+albums[other()].title;
+    for(const btn of [$('disc'),$('discSwitch'),$('eject')]){
+      btn.title=hint+' (D)';btn.setAttribute('aria-label',hint);
+    }
+    const cover=$('disc').querySelector('img');
+    if(cover.getAttribute('src')!==art(album.disc))cover.src=art(album.disc);
+    if($('metal').getAttribute('src')!==art(album.deck))$('metal').src=art(album.deck);
+    $('trackTotal').innerHTML=tracks.length+' เพลง <em>•</em> '+album.duration;
+    setText('epName',album.tag);setText('keyCount','1 – '+tracks.length);
+    document.querySelector('meta[name="theme-color"]').content=key==='dolls'?'#120b14':'#140e33';
+    document.querySelector('link[rel=icon]').href='art/'+album.icon+'.png';
+    document.querySelector('link[rel=apple-touch-icon]').href='art/'+album.cover+'-192.png';
+    document.querySelector('link[rel=canonical]').href='https://pond1982.github.io/Pondd-Page/orbit-cd/'+(key==='dolls'?'dolls/':'');
+    buildTracks();
+  }
+  function remember(){
+    const sec=albumTime();
+    bookmarks.set(key,{index:state.index,sec:sec>=track().length-.1?0:sec});
+  }
+  function changeTo(which){
+    if(swapping||key===which)return;
+    const old=album,run=isPlaying();
+    const saved=bookmarks.get(which)||{index:0,sec:0};
+    remember();
+    if(liner.open)liner.close();
+    unload();mount(which);
+    history.pushState(null,'',album.url.href+(saved.index?'#'+tracks[saved.index].slug:''));
+    choose(saved.index,false,run,saved.sec,false);
+    moveDisc(old);
+    setText('nowPlaying','แผ่น '+album.order+' '+album.title+' • '+track().title);
+  }
+  for(const name of Object.keys(albums)){
+    $('select-'+name).addEventListener('click',e=>{
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+      e.preventDefault();changeTo(name);
+    });
+  }
   function route(){
     const hash=location.hash.slice(1), film=hash.startsWith('video/');
-    const idx=tracks.findIndex(t=>t.slug===(film?hash.slice(6):hash));
-    choose(idx<0?0:idx,idx>=0&&film,false,0,false);
+    const slug=film?hash.slice(6):hash;
+    const which=Object.keys(albums).find(k=>k===slug||albums[k].tracks.some(t=>t.slug===slug))||
+      (/\/dolls\/(?:index\.html)?$/.test(location.pathname)?'dolls':'space');
+    const list=albums[which].tracks, n=list.findIndex(t=>t.slug===slug);
+    const idx=n<0?0:n, video=!!(n>=0&&film&&list[idx].id);
+    if(rows.length&&which===key&&idx===state.index&&state.film===video){
+      if((film&&!video)||location.pathname!==album.url.pathname)history.replaceState(null,'',album.url.href+(n>=0?deepLink():''));
+      return;
+    }
+    if(rows.length)remember();
+    clearSwap();unload();mount(which);
+    const saved=bookmarks.get(which);
+    const startAt=!video&&saved?.index===idx?saved.sec:0;
+    choose(idx,video,false,startAt,false);
+    if(location.pathname!==album.url.pathname||(film&&!video)){
+      history.replaceState(null,'',album.url.href+(n>=0?deepLink():''));
+    }
   }
   function switchMode(film){
+    if(film&&!track().id){notify('เพลงนี้เปิดฟังพร้อมเนื้อร้องได้');return}
     if(film===state.film){toggle();return}
     const play=isPlaying()||state.requested||!state.src||(state.film&&time()===0);
-    choose(state.index,film,play,time());
+    choose(state.index,film,play,atMode(film));
     focusStage();
   }
   function skip(delta){
-    choose(state.index+delta,state.film,true);
+    let i=state.index;
+    for(let j=0;j<tracks.length;j++){
+      i=(i+delta+tracks.length)%tracks.length;
+      if(!state.film||tracks[i].id){choose(i,state.film,true);return}
+    }
   }
+
   function repeat(){
     state.repeat=(state.repeat+1)%3;
     const text=['NORMAL','REP ALL','REP 1'][state.repeat];
@@ -371,7 +559,7 @@
     setText('modeLabel',text);$('repeat').setAttribute('aria-label',th);$('repeat').title=th;
     $('repeat').querySelector('svg').outerHTML=icon(state.repeat===2?'repeat1':'repeat');
     $('repeat').classList.toggle('on',!!state.repeat);
-    announce(th);
+    if(!state.captions)announce(th);
   }
   function setLevel(value,send=true){
     state.level=clamp(value,0,1);
@@ -387,8 +575,8 @@
   }
   function finished(){
     if(state.repeat===2){seek(0);start()}
-    else if(state.index<tracks.length-1||state.repeat===1)skip(1);
-    else choose(0,state.film,false);
+    else if(state.repeat===1||tracks.slice(state.index+1).some(t=>!state.film||t.id))skip(1);
+    else choose(state.film?tracks.findIndex(t=>t.id):0,state.film,false);
   }
   const audioLive=()=>!state.film&&!!state.src;
   audio.addEventListener('loadedmetadata',()=>{
@@ -414,21 +602,22 @@
   $('volume').oninput=e=>{setLevel(+e.target.value/100);announce('VOL  '+$('volume').value)};
   $('seek').oninput=e=>{
     const sec=Number(e.target.value);dragging=true;seek(sec);
-    $('deck').style.setProperty('--played',(sec/track().length*100)+'%');
+    $('deck').style.setProperty('--played',(sec/duration()*100)+'%');
   };
   $('seek').onchange=()=>{dragging=false;tick()};
   $('seek').onblur=()=>{dragging=false};
   $('seek').onpointercancel=()=>{dragging=false};
-  $('play').onclick=$('disc').onclick=$('linePlay').onclick=toggle;
+  $('play').onclick=$('linePlay').onclick=toggle;
+  $('disc').onclick=$('discSwitch').onclick=$('eject').onclick=()=>changeTo(other());
   $('filmLink').onclick=$('ytLink').onclick=pause;
   $('stop').onclick=stop;$('repeat').onclick=repeat;
   $('prev').onclick=$('vprev').onclick=()=>skip(-1);
   $('next').onclick=$('vnext').onclick=()=>skip(1);
-  $('watch').onclick=()=>switchMode(true);
+  $('watch').onclick=()=>track().id?switchMode(true):lyrics();
   $('listen').onclick=()=>switchMode(false);
   $('lcdTitle').onclick=()=>{
     state.captions=!state.captions;setPressed($('lcdTitle'),state.captions);
-    announce(state.captions?'แสดงเนื้อร้อง':'แสดงชื่อเพลง');
+    clearTimeout(flashTimer);flash='';meterLoop();tick();fitText();
   };
 
 
@@ -439,10 +628,11 @@
   }
   function renderLyrics(){
     const t=track();
-    setText('linerNumber','TRACK '+pad(state.index+1)+'  /  04');
+    setText('linerNumber','TRACK '+pad(state.index+1)+'  /  '+pad(tracks.length));
     setText('linerTitle',t.title);
-    $('ytLink').href=watchUrl();
-    lyricRows=t.cues.map(([sec,_,line])=>{
+    show($('ytLink'),!!t.id);
+    if(t.id)$('ytLink').href=watchUrl();else $('ytLink').removeAttribute('href');
+    lyricRows=timedLines().map(([sec,_,line])=>{
       const button=document.createElement('button');
       const stamp=document.createElement('span');
       stamp.textContent=elapsed(sec);button.append(stamp,document.createTextNode(line));
@@ -478,8 +668,8 @@
   });
   $('key-help').onclick=()=>$('shortcuts').showModal();
   $('share').onclick=async()=>{
-    const url=location.origin+location.pathname+deepLink();
-    const title=track().title+' — เรื่องในเงา';
+    const url=album.url.href+deepLink();
+    const title=track().title+' — '+album.artist;
     if(navigator.share){
       try{await navigator.share({title,text:title,url});return}
       catch(e){if(e.name==='AbortError')return}
@@ -500,9 +690,12 @@
       case 'ArrowRight':action=e.shiftKey?()=>skip(1):()=>seek(time()+10);break;
       case 'ArrowUp':case 'ArrowDown':action=()=>{setLevel(state.level+(e.code==='ArrowUp'?.05:-.05));announce('VOL  '+$('volume').value)};break;
       case 'KeyR':action=repeat;break;
+      case 'KeyD':action=()=>changeTo(other());break;
       case 'KeyV':action=()=>{if(liner.open)liner.close();switchMode(!state.film)};break;
       case 'KeyL':action=lyrics;break;
-      case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':action=()=>choose(Number(e.code.slice(5))-1,state.film,true);break;
+      case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':case 'Digit5':{
+        const n=Number(e.code.slice(5))-1;if(n<tracks.length)action=()=>choose(n,state.film,true);break;
+      }
       case 'Slash':if(!liner.open)action=()=>$('shortcuts').showModal();break;
     }
     if(action){e.preventDefault();if(!e.repeat||e.code.startsWith('Arrow'))action()}
@@ -515,6 +708,7 @@
     Object.entries(actions).forEach(([k,fn])=>{try{navigator.mediaSession.setActionHandler(k,fn)}catch{}});
   }
   addEventListener('hashchange',route);
+  addEventListener('popstate',route);
   addEventListener('resize',fitText);
   document.fonts?.ready.then(fitText);
   setLevel(state.level);route();
