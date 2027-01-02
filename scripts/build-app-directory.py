@@ -20,7 +20,9 @@ def render(data):
         search = escape(' '.join([app['name'], app['aliases'], app['genre'], app['summary']]), quote=True)
         language = ' lang="th"' if app['aliases'].startswith('ReadSlip') else ''
         website_label = app.get('linkLabel', 'Open web tool' if is_web_tool else 'Website')
-        website_name = f"{app['name']} website" if app.get('linkLabel') else (f"Open {app['name']} web tool" if is_web_tool else f"{app['name']} website")
+        default_name = (f"Open {app['name']} web tool" if is_web_tool and not app.get('linkLabel')
+                        else f"{app['name']} website")
+        website_name = app.get('linkAriaLabel', default_name)
         icon = f'<img class="app-icon" src="{escape(app["icon"])}" alt="" width="56" height="56" loading="lazy" decoding="async">' if app.get("icon") else ''
         website_link = f'<a href="{escape(app["websiteUrl"])}" aria-label="{escape(website_name)}">{website_label} <span aria-hidden="true">&nbsp;↗</span></a>' if app.get("websiteUrl") else ''
         store_link = '' if is_web_tool else f'''\n              <a href="{escape(app['appStoreUrl'])}" aria-label="{name} on the App Store">App Store <span aria-hidden="true">&nbsp;↗</span></a>'''

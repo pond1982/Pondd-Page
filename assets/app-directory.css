@@ -13,6 +13,7 @@
 .app-shortcut span { color: var(--ink-soft); font-size: 11px; }
 .app-shortcut:hover { text-decoration: underline; text-underline-offset: 5px; }
 .app-shortcut:focus-visible,
+.topnav .music-link:focus-visible,
 #apps a:focus-visible,
 #apps button:focus-visible,
 #apps input:focus-visible {
@@ -21,6 +22,7 @@
 }
 #apps { scroll-margin-top: 80px; }
 #apps .sec-head { margin-bottom: 28px; }
+#apps .sec-label { color: var(--ink-soft); }
 .app-intro {
   max-width: 60ch;
   margin: 0 0 32px;
@@ -102,7 +104,28 @@
 .app-empty { padding: 32px 0; border-block: 1px solid var(--rule); }
 .app-empty p { margin: 0 0 18px; color: var(--ink-soft); }
 .app-source { margin: 24px 0 0; color: var(--ink-soft); }
-/* Keep the added desktop link within the existing header at smaller widths. */
+/* The player stays accessible even when the section links are collapsed. */
+.topbar .wrap { gap: 16px; }
+.topbar .brand { letter-spacing: .045em; }
+nav.topnav { align-items: center; gap: 14px; }
+nav.topnav .music-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-ink);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .topbar .wrap { align-items: center; gap: 12px; padding-block: 9px; }
+  nav.topnav { display: flex; }
+  nav.topnav a:not(.music-link) { display: none; }
+  nav.topnav .music-link { min-height: 44px; padding-bottom: 0; }
+}
+@media (max-width: 560px) {
+  .topbar .brand { letter-spacing: .02em; }
+  .topbar .brand b { display: block; }
+  .topbar .brand .dot { display: none; }
+}
 @media (min-width: 721px) and (max-width: 1100px) {
   .topbar .wrap { flex-wrap: wrap; gap: 10px; }
   nav.topnav { flex-wrap: wrap; gap: 12px 24px; }

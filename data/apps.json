@@ -278,6 +278,18 @@
       "source": "https://github.com/pond1982/screenshot-studio/blob/main/README.md"
     },
     {
+      "id": "orbit-cd",
+      "name": "Orbit CD",
+      "websiteUrl": "https://pond1982.github.io/Pondd-Page/orbit-cd/",
+      "genre": "Music · CD player",
+      "group": "web",
+      "summary": "Play two Thai albums on a ’90s CD player. Swap discs, follow the lyrics and watch music videos.",
+      "aliases": "Lost in Space Doomsday’s Dolls Doomsday's Dolls Doomsdays Dolls Thai pop TPOP MV เพลง เครื่องเล่นซีดี เรื่องในเงา พันล้านเช้า พรุ่งนี้ค่อยหนี เล็บยังไม่แห้ง",
+      "icon": "orbit-cd/art/cover-192.png",
+      "linkLabel": "Open CD player",
+      "linkAriaLabel": "Open CD player · Orbit CD"
+    },
+    {
       "id": "pet-28-days",
       "name": "Pet 28 Days · ข้าวตัง & ส้มโอ",
       "websiteUrl": "https://pond1982.github.io/pet-28-days/",
